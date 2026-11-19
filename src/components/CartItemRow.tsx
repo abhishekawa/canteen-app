@@ -1,0 +1,63 @@
+"use client";
+
+import Link from "next/link";
+import { Trash2 } from "lucide-react";
+import QuantitySelector from "@/components/QuantitySelector";
+import { formatPrice } from "@/lib/format";
+import type { FoodItem } from "@/types/food";
+
+interface CartItemRowProps {
+  food: FoodItem;
+  quantity: number;
+  onQuantityChange: (quantity: number) => void;
+  onRemove: () => void;
+}
+
+export default function CartItemRow({
+  food,
+  quantity,
+  onQuantityChange,
+  onRemove,
+}: CartItemRowProps) {
+  return (
+    <li className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        {/* Emoji tile, name and unit price */}
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          <div
+            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-3xl"
+            aria-hidden="true"
+          >
+            {food.emoji}
+          </div>
+          <div className="min-w-0">
+            <h3 className="font-semibold text-gray-900">
+              <Link href={`/food/${food.id}`} className="hover:text-orange-600">
+                {food.name}
+              </Link>
+            </h3>
+            <p className="text-sm text-gray-500">
+              {formatPrice(food.price)} each
+            </p>
+          </div>
+        </div>
+
+        {/* Quantity, line total, remove */}
+        <div className="flex items-center justify-between gap-2 sm:justify-end sm:gap-4">
+          <QuantitySelector value={quantity} onChange={onQuantityChange} />
+          <p className="w-16 text-right font-semibold text-gray-900">
+            {formatPrice(food.price * quantity)}
+          </p>
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={`Remove ${food.name} from cart`}
+            className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
+          >
+            <Trash2 size={18} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </li>
+  );
+}
