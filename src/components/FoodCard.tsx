@@ -1,21 +1,31 @@
+import Link from "next/link";
 import { Plus } from "lucide-react";
 import { formatPrice } from "@/lib/format";
 import type { FoodItem } from "@/types/food";
 
 // "props" are the inputs a component receives. This card receives one food item.
 export default function FoodCard({ food }: { food: FoodItem }) {
+  const detailsHref = `/food/${food.id}`;
+
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-orange-100 bg-white shadow-sm">
-      <div
-        className="flex h-32 items-center justify-center bg-orange-100 text-6xl"
+      {/* The image area is clickable with a mouse. Keyboard users use the name link below. */}
+      <Link
+        href={detailsHref}
+        tabIndex={-1}
         aria-hidden="true"
+        className="flex h-32 items-center justify-center bg-orange-100 text-6xl"
       >
         {food.emoji}
-      </div>
+      </Link>
 
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="font-semibold text-gray-900">{food.name}</h3>
+          <h3 className="font-semibold text-gray-900">
+            <Link href={detailsHref} className="hover:text-orange-600">
+              {food.name}
+            </Link>
+          </h3>
           <span className="shrink-0 font-semibold text-orange-600">
             {formatPrice(food.price)}
           </span>

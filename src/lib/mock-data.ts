@@ -147,3 +147,8 @@ export const foodItems: FoodItem[] = [
 export function getPopularFood(): FoodItem[] {
   return foodItems.filter((item) => item.popular);
 }
+
+// Finds one food item by its id. Returns undefined if the id doesn't exist.
+export function getFoodById(id: string): FoodItem | undefined {
+  return foodItems.find((item) => item.id === id);
+}
