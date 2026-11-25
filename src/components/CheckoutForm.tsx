@@ -29,6 +29,7 @@ const initialValues: CheckoutValues = {
   pickupDate: "",
   pickupTime: "",
   notes: "",
+  paymentMethod: "UPI",
 };
 
 const cardClass =
@@ -241,7 +242,10 @@ export default function CheckoutForm() {
           <h2 className="mb-4 text-lg font-semibold text-gray-900">
             Payment method
           </h2>
-          <PaymentMethod />
+          <PaymentMethod
+            value={values.paymentMethod}
+            onChange={(method) => setField("paymentMethod", method)}
+          />
         </section>
       </div>
 
@@ -253,8 +257,14 @@ export default function CheckoutForm() {
           type="submit"
           className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-orange-500 px-6 py-3 font-semibold text-white transition-colors hover:bg-orange-600"
         >
-          <Lock size={16} aria-hidden="true" />
-          Pay {formatPrice(total)} with UPI
+          {values.paymentMethod === "UPI" ? (
+            <>
+              <Lock size={16} aria-hidden="true" />
+              Pay {formatPrice(total)} with UPI
+            </>
+          ) : (
+            <>Place order (pay {formatPrice(total)} at counter)</>
+          )}
         </button>
 
         {hasErrors && (
@@ -274,7 +284,9 @@ export default function CheckoutForm() {
         )}
 
         <p className="mt-3 text-center text-xs text-gray-500">
-          Your order is confirmed only after payment succeeds.
+          {values.paymentMethod === "UPI"
+            ? "Your order is confirmed only after payment succeeds."
+            : "Your order is confirmed right away. Pay at the counter when you collect it."}
         </p>
 
         <Link

@@ -7,6 +7,7 @@ import {
   formatPlacedAt,
   formatTimeValue,
 } from "@/lib/order-format";
+import { PAYMENT_METHOD_LABELS } from "@/types/order";
 import type { Order, PaymentStatus } from "@/types/order";
 
 // A short message for payment states that need explaining. SUCCESS needs none.
@@ -32,7 +33,14 @@ const paymentNotices: Partial<
 };
 
 export default function OrderDetailsCard({ order }: { order: Order }) {
-  const notice = paymentNotices[order.paymentStatus];
+  // A counter order is confirmed right away, so "pending" means "pay at the counter".
+  const notice =
+    order.paymentMethod === "COUNTER" && order.paymentStatus === "PENDING"
+      ? {
+          text: "Pay at the counter when you collect your order. If an order is not collected, a penalty equal to its value must be paid before your next order.",
+          className: "bg-amber-50 text-amber-800",
+        }
+      : paymentNotices[order.paymentStatus];
 
   return (
     <section className="rounded-2xl border border-orange-100 bg-white p-6 shadow-sm">
@@ -61,7 +69,7 @@ export default function OrderDetailsCard({ order }: { order: Order }) {
         <div>
           <dt className="text-gray-500">Payment method</dt>
           <dd className="mt-0.5 font-medium text-gray-900">
-            {order.paymentMethod}
+            {PAYMENT_METHOD_LABELS[order.paymentMethod]}
           </dd>
         </div>
         <div>

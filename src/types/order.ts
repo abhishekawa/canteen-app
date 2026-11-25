@@ -19,7 +19,11 @@ export const PAYMENT_STATUSES = [
 ] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
-// What the user sees for each status.
+// How the employee pays. UPI is online; COUNTER means pay at the canteen counter.
+export const PAYMENT_METHODS = ["UPI", "COUNTER"] as const;
+export type PaymentMethodType = (typeof PAYMENT_METHODS)[number];
+
+// What the user sees for each status or method.
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   PLACED: "Placed",
   CONFIRMED: "Confirmed",
@@ -35,6 +39,11 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   SUCCESS: "Paid",
   FAILED: "Payment failed",
   REFUNDED: "Refunded",
+};
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethodType, string> = {
+  UPI: "UPI",
+  COUNTER: "Pay at counter",
 };
 
 export interface OrderItem {
@@ -54,6 +63,6 @@ export interface Order {
   notes: string;
   orderStatus: OrderStatus;
   paymentStatus: PaymentStatus;
-  paymentMethod: "UPI";
+  paymentMethod: PaymentMethodType;
   placedAt: string; // "2026-11-26T12:40" (local time, no time zone conversion)
 }

@@ -4,6 +4,8 @@ import {
   checkFullName,
   checkPhone,
 } from "@/lib/validations/auth";
+import { PAYMENT_METHODS } from "@/types/order";
+import type { PaymentMethodType } from "@/types/order";
 
 export const NOTES_MAX_LENGTH = 200;
 
@@ -14,6 +16,7 @@ export interface CheckoutValues {
   pickupDate: string;
   pickupTime: string;
   notes: string;
+  paymentMethod: PaymentMethodType;
 }
 
 export type CheckoutErrors = Partial<Record<keyof CheckoutValues, string>>;
@@ -49,6 +52,11 @@ export function validateCheckout(
 
   if (values.notes.trim().length > NOTES_MAX_LENGTH) {
     errors.notes = `Notes must be ${NOTES_MAX_LENGTH} characters or fewer`;
+  }
+
+  // Only the two known payment methods are accepted.
+  if (!PAYMENT_METHODS.includes(values.paymentMethod)) {
+    errors.paymentMethod = "Choose a payment method";
   }
 
   return errors;
