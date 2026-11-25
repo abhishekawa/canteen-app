@@ -34,7 +34,7 @@ function checkEmail(raw: string): string | undefined {
   return undefined;
 }
 
-function checkFullName(raw: string): string | undefined {
+export function checkFullName(raw: string): string | undefined {
   const name = raw.trim();
   if (name === "") return "Enter your full name";
   if (name.length < 2 || name.length > 60) {
@@ -44,7 +44,7 @@ function checkFullName(raw: string): string | undefined {
   return undefined;
 }
 
-function checkPhone(raw: string): string | undefined {
+export function checkPhone(raw: string): string | undefined {
   // Allow spaces, dashes and an optional +91 at the start.
   const compact = raw.replace(/[\s-]/g, "");
   if (compact === "") return "Enter your mobile number";
@@ -56,7 +56,7 @@ function checkPhone(raw: string): string | undefined {
 }
 
 // Employee ID is optional: blank is fine, but if given it must look right.
-function checkEmployeeId(raw: string): string | undefined {
+export function checkEmployeeId(raw: string): string | undefined {
   const id = raw.trim();
   if (id === "") return undefined;
   if (!EMPLOYEE_ID_PATTERN.test(id)) {

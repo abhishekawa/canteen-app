@@ -5,36 +5,14 @@ import Link from "next/link";
 import { ArrowLeft, ShoppingBag, Trash2 } from "lucide-react";
 import CartItemRow from "@/components/CartItemRow";
 import { formatPrice } from "@/lib/format";
-import { getFoodById } from "@/lib/mock-data";
-
-// The cart remembers only the food id and the quantity. Never the price.
-interface CartEntry {
-  foodId: string;
-  quantity: number;
-}
-
-// Sample items for this step only. Phase 2 replaces these with the real cart.
-const sampleCart: CartEntry[] = [
-  { foodId: "food-001", quantity: 1 }, // Masala Dosa
-  { foodId: "food-009", quantity: 2 }, // Masala Chai
-  { foodId: "food-007", quantity: 3 }, // Samosa
-];
+import { getCartTotals, resolveCartLines, sampleCart } from "@/lib/mock-cart";
+import type { CartEntry } from "@/lib/mock-cart";
 
 export default function CartView() {
   const [entries, setEntries] = useState<CartEntry[]>(sampleCart);
 
-  // Look up each food by id. An id that matches no food is dropped.
-  const lines = entries.flatMap((entry) => {
-    const food = getFoodById(entry.foodId);
-    return food ? [{ food, quantity: entry.quantity }] : [];
-  });
-
-  const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
-  const subtotal = lines.reduce(
-    (sum, line) => sum + line.food.price * line.quantity,
-    0,
-  );
-  const total = subtotal; // no extra charges yet
+  const lines = resolveCartLines(entries);
+  const { itemCount, subtotal, total } = getCartTotals(lines);
 
   function changeQuantity(foodId: string, quantity: number) {
     setEntries((current) =>
