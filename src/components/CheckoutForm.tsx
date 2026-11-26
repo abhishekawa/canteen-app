@@ -7,6 +7,7 @@ import { ArrowLeft, Lock, ShoppingBag } from "lucide-react";
 import FormField from "@/components/FormField";
 import OrderSummary from "@/components/OrderSummary";
 import PaymentMethod from "@/components/PaymentMethod";
+import PenaltyNotice from "@/components/PenaltyNotice";
 import { formatPrice } from "@/lib/format";
 import { getCartTotals, resolveCartLines, sampleCart } from "@/lib/mock-cart";
 import {
@@ -16,6 +17,7 @@ import {
   getPickupSlots,
 } from "@/lib/pickup";
 import type { PickupOption } from "@/lib/pickup";
+import { usePenaltyCheck } from "@/lib/use-penalty-check";
 import { NOTES_MAX_LENGTH, validateCheckout } from "@/lib/validations/checkout";
 import type {
   CheckoutErrors,
@@ -39,6 +41,9 @@ export default function CheckoutForm() {
   const [values, setValues] = useState<CheckoutValues>(initialValues);
   const [errors, setErrors] = useState<CheckoutErrors>({});
   const [passedChecks, setPassedChecks] = useState(false);
+
+  // Unpaid penalty status. All hooks must stay ABOVE the early return below.
+  const penalty = usePenaltyCheck();
 
   // The current time. It stays null until the page has loaded in the browser,
   // so the server and browser never disagree about the available time slots.
@@ -81,6 +86,11 @@ export default function CheckoutForm() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    // An unpaid penalty blocks ordering. In Phase 7 the server enforces this
+    // too, because anyone can bypass a disabled button in their browser.
+    if (penalty.blocked) return;
+
     const checkTime = new Date(); // check against the real time right now
     setNow(checkTime);
     const foundErrors = validateCheckout(values, checkTime);
@@ -115,6 +125,11 @@ export default function CheckoutForm() {
       noValidate
       className="grid gap-8 lg:grid-cols-3"
     >
+      {/* Unpaid penalty notice (full width, above everything) */}
+      <div className="lg:col-span-3">
+        <PenaltyNotice penalty={penalty} />
+      </div>
+
       <div className="space-y-6 lg:col-span-2">
         {/* 1. Your details */}
         <section className={cardClass}>
@@ -255,7 +270,8 @@ export default function CheckoutForm() {
 
         <button
           type="submit"
-          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-orange-500 px-6 py-3 font-semibold text-white transition-colors hover:bg-orange-600"
+          disabled={penalty.blocked}
+          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-orange-500 px-6 py-3 font-semibold text-white transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 disabled:hover:bg-gray-200"
         >
           {values.paymentMethod === "UPI" ? (
             <>
@@ -266,6 +282,12 @@ export default function CheckoutForm() {
             <>Place order (pay {formatPrice(total)} at counter)</>
           )}
         </button>
+
+        {penalty.blocked && (
+          <p role="status" className="mt-3 text-sm text-amber-800">
+            Pay your unpaid penalty above to place a new order.
+          </p>
+        )}
 
         {hasErrors && (
           <p role="alert" className="mt-3 text-sm text-red-600">
