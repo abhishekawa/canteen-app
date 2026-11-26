@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+"use client";
 import Link from "next/link";
 import {
   Ban,
@@ -12,6 +12,7 @@ import {
   Wallet,
 } from "lucide-react";
 import StatCard from "@/components/StatCard";
+import { useAdminOrders } from "@/components/AdminOrdersProvider";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/StatusBadge";
 import { DEMO_TODAY, getDashboardStats } from "@/lib/admin-stats";
 import { formatPrice } from "@/lib/format";
@@ -19,16 +20,14 @@ import { getOrderTotal } from "@/lib/mock-orders";
 import { formatDateValue, formatTimeValue } from "@/lib/order-format";
 import { PAYMENT_METHOD_LABELS } from "@/types/order";
 
-export const metadata: Metadata = {
-  title: "Dashboard | Smart Canteen Admin",
-};
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
 export default function AdminDashboardPage() {
-  const stats = getDashboardStats();
+    const { orders } = useAdminOrders();
+  const stats = getDashboardStats(orders);
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
