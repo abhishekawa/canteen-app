@@ -18,6 +18,24 @@ const circleStyles: Record<StepState, string> = {
 };
 
 export default function OrderTracker({ status }: { status: OrderStatus }) {
+    // A no-show order was never collected, so it also gets its own message.
+  if (status === "NO_SHOW") {
+    return (
+      <div
+        role="status"
+        className="flex items-start gap-3 rounded-xl bg-orange-50 p-4 text-orange-900"
+      >
+        <Ban size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <div>
+          <p className="font-semibold">This order was not collected</p>
+          <p className="text-sm">
+            If it was not paid, a penalty equal to the order value must be paid
+            before the next order.
+          </p>
+        </div>
+      </div>
+    );
+  }
   // A cancelled order is not on the normal path, so it gets its own message.
   if (status === "CANCELLED") {
     return (

@@ -8,6 +8,7 @@ const orderStyles: Record<OrderStatus, string> = {
   READY: "bg-green-100 text-green-700",
   COMPLETED: "bg-gray-100 text-gray-600",
   CANCELLED: "bg-red-100 text-red-700",
+  NO_SHOW: "bg-orange-100 text-orange-800",
 };
 
 const paymentStyles: Record<PaymentStatus, string> = {

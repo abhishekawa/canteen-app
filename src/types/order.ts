@@ -6,6 +6,7 @@ export const ORDER_STATUSES = [
   "READY",
   "COMPLETED",
   "CANCELLED",
+  "NO_SHOW",
 ] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
@@ -31,6 +32,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   READY: "Ready for pickup",
   COMPLETED: "Completed",
   CANCELLED: "Cancelled",
+  NO_SHOW: "No show",
 };
 
 export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
