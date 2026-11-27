@@ -2,6 +2,20 @@ import type { Order, OrderStatus } from "@/types/order";
 
 // Sample orders for this step only. Phase 7 replaces them with real database orders.
 export const orders: Order[] = [
+    {
+    id: "order-098",
+    orderNumber: "A098",
+    items: [
+      { id: "oi-098-1", foodId: "food-005", name: "Paneer Butter Masala Meal", unitPrice: 105, quantity: 1 },
+    ],
+    pickupDate: "2026-11-24",
+    pickupTime: "13:00",
+    notes: "",
+    orderStatus: "CANCELLED",
+    paymentStatus: "FAILED",
+    paymentMethod: "UPI",
+    placedAt: "2026-11-24T12:20",
+  },
       {
     id: "order-105",
     orderNumber: "A105",

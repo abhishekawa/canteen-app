@@ -63,6 +63,12 @@ function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
 
+// "2026-11-26T14:05": the sample "today" plus the current clock time.
+function currentTimeText(): string {
+  const clock = new Date();
+  return `${DEMO_TODAY}T${pad(clock.getHours())}:${pad(clock.getMinutes())}`;
+}
+
 export function AdminOrdersProvider({ children }: { children: ReactNode }) {
   // Newest first. New orders are added at the top.
   const [orders, setOrders] = useState<Order[]>(() => getOrdersNewestFirst());
@@ -104,7 +110,9 @@ export function AdminOrdersProvider({ children }: { children: ReactNode }) {
 
       setOrders((current) =>
         current.map((item) =>
-          item.id === orderId ? { ...item, paymentStatus: "SUCCESS" } : item,
+                    item.id === orderId
+            ? { ...item, paymentStatus: "SUCCESS", paidAt: currentTimeText() }
+            : item,
         ),
       );
       return undefined;

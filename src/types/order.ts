@@ -1,4 +1,4 @@
-// The six order statuses (the order's journey).
+// The seven order statuses (the order's journey).
 export const ORDER_STATUSES = [
   "PLACED",
   "CONFIRMED",
@@ -32,7 +32,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   READY: "Ready for pickup",
   COMPLETED: "Completed",
   CANCELLED: "Cancelled",
-  NO_SHOW: "No show",
+  NO_SHOW: "No-show",
 };
 
 export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
@@ -67,4 +67,5 @@ export interface Order {
   paymentStatus: PaymentStatus;
   paymentMethod: PaymentMethodType;
   placedAt: string; // "2026-11-26T12:40" (local time, no time zone conversion)
+  paidAt?: string; // when the payment was recorded as paid, same format as placedAt (optional)
 }
