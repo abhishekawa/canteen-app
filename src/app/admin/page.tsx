@@ -26,8 +26,8 @@ function plural(count: number, one: string, many: string): string {
 }
 
 export default function AdminDashboardPage() {
-    const { orders } = useAdminOrders();
-  const stats = getDashboardStats(orders);
+      const { orders, penalties } = useAdminOrders();
+  const stats = getDashboardStats(orders, penalties);
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">

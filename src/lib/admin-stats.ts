@@ -1,14 +1,15 @@
 import { foodItems } from "@/lib/mock-data";
 import { getOrderTotal } from "@/lib/mock-orders";
-import { getPenaltyTotal, samplePenalties } from "@/lib/mock-penalties";
+import { getPenaltyTotal } from "@/lib/mock-penalties";
 import type { Order, OrderStatus } from "@/types/order";
+import type { Penalty } from "@/types/penalty";
 
 // The sample "today". Our sample orders are on this date.
 // The real dashboard will use the real date and the database.
 export const DEMO_TODAY = "2026-11-26";
 
 // "allOrders" must be newest first.
-export function getDashboardStats(allOrders: Order[]) {
+export function getDashboardStats(allOrders: Order[], penalties: Penalty[]) {
   const todaysOrders = allOrders.filter((order) =>
     order.placedAt.startsWith(DEMO_TODAY),
   );
@@ -30,7 +31,7 @@ export function getDashboardStats(allOrders: Order[]) {
       order.orderStatus !== "NO_SHOW",
   );
 
-  const unpaidPenalties = samplePenalties.filter(
+  const unpaidPenalties = penalties.filter(
     (penalty) => penalty.status === "UNPAID",
   );
 

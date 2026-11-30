@@ -111,21 +111,31 @@ function AdminOrderCard({ order }: { order: Order }) {
     order.orderStatus !== "CANCELLED" &&
     order.orderStatus !== "NO_SHOW";
 
-  function handleStatus(next: OrderStatus) {
+   function handleStatus(next: OrderStatus) {
     if (
       next === "CANCELLED" &&
       !window.confirm(`Cancel order #${order.orderNumber}?`)
     ) {
       return;
     }
-    if (
-      next === "NO_SHOW" &&
-      !window.confirm(
-        `Mark order #${order.orderNumber} as a no-show? It was not collected.`,
-      )
-    ) {
-      return;
+
+    if (next === "NO_SHOW") {
+      // An unpaid counter order that was not collected creates a penalty.
+      const createsPenalty =
+        order.paymentMethod === "COUNTER" && order.paymentStatus === "PENDING";
+      const penaltyText = createsPenalty
+        ? ` A penalty of ${formatPrice(getOrderTotal(order))} will be created, and the employee must pay it before placing another order.`
+        : " No penalty applies because this order is already paid.";
+
+      if (
+        !window.confirm(
+          `Mark order #${order.orderNumber} as a no-show? It was not collected.${penaltyText}`,
+        )
+      ) {
+        return;
+      }
     }
+
     setError(changeStatus(order.id, next) ?? null);
   }
 

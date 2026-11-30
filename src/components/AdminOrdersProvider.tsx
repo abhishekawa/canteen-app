@@ -5,9 +5,14 @@ import type { ReactNode } from "react";
 import { DEMO_TODAY } from "@/lib/admin-stats";
 import { getFoodById } from "@/lib/mock-data";
 import { getOrderTotal, getOrdersNewestFirst } from "@/lib/mock-orders";
+import {
+  samplePenalties,
+  sampleResolvedPenalties,
+} from "@/lib/mock-penalties";
 import { playNewOrderSound, prepareSound } from "@/lib/notification-sound";
 import { getBlockReason } from "@/lib/order-transitions";
 import type { Order, OrderStatus, PaymentMethodType } from "@/types/order";
+import type { Penalty } from "@/types/penalty";
 
 export interface NewOrderAlert {
   orderId: string;
@@ -20,6 +25,9 @@ interface AdminOrdersContextValue {
   orders: Order[];
   changeStatus: (orderId: string, next: OrderStatus) => string | undefined;
   markCounterPaid: (orderId: string) => string | undefined;
+  penalties: Penalty[];
+  markPenaltyPaid: (penaltyId: string) => string | undefined;
+  waivePenalty: (penaltyId: string) => string | undefined;
   simulateNewOrder: () => void;
   soundEnabled: boolean;
   toggleSound: () => void;
@@ -72,6 +80,10 @@ function currentTimeText(): string {
 export function AdminOrdersProvider({ children }: { children: ReactNode }) {
   // Newest first. New orders are added at the top.
   const [orders, setOrders] = useState<Order[]>(() => getOrdersNewestFirst());
+  const [penalties, setPenalties] = useState<Penalty[]>(() => [
+    ...samplePenalties,
+    ...sampleResolvedPenalties,
+  ]);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [newOrderAlert, setNewOrderAlert] = useState<NewOrderAlert | null>(
     null,
@@ -85,12 +97,38 @@ export function AdminOrdersProvider({ children }: { children: ReactNode }) {
       const reason = getBlockReason(order, next);
       if (reason) return reason;
 
-      // Later (Step 1.14): a no-show on an unpaid counter order creates a penalty here.
+      // An unpaid counter order that was never collected creates a penalty equal
+      // to 100% of the order value. Paid orders (and all UPI orders) do not.
+      const createsPenalty =
+        next === "NO_SHOW" &&
+        order.paymentMethod === "COUNTER" &&
+        order.paymentStatus === "PENDING";
+
       setOrders((current) =>
         current.map((item) =>
           item.id === orderId ? { ...item, orderStatus: next } : item,
         ),
       );
+
+      if (createsPenalty) {
+        setPenalties((current) =>
+          // Never create two penalties for the same order.
+          current.some((penalty) => penalty.orderId === order.id)
+            ? current
+            : [
+                {
+                  id: `pen-${order.id}`,
+                  orderId: order.id,
+                  orderNumber: order.orderNumber,
+                  amount: getOrderTotal(order),
+                  status: "UNPAID",
+                  missedDate: order.pickupDate,
+                },
+                ...current,
+              ],
+        );
+      }
+
       return undefined;
     },
     [orders],
@@ -110,7 +148,7 @@ export function AdminOrdersProvider({ children }: { children: ReactNode }) {
 
       setOrders((current) =>
         current.map((item) =>
-                    item.id === orderId
+          item.id === orderId
             ? { ...item, paymentStatus: "SUCCESS", paidAt: currentTimeText() }
             : item,
         ),
@@ -118,6 +156,54 @@ export function AdminOrdersProvider({ children }: { children: ReactNode }) {
       return undefined;
     },
     [orders],
+  );
+
+  // The admin received the penalty money at the counter.
+  const markPenaltyPaid = useCallback(
+    (penaltyId: string): string | undefined => {
+      const penalty = penalties.find((item) => item.id === penaltyId);
+      if (!penalty) return "Penalty not found";
+      if (penalty.status !== "UNPAID") return "This penalty is already settled";
+
+      setPenalties((current) =>
+        current.map((item) =>
+          item.id === penaltyId
+            ? {
+                ...item,
+                status: "PAID",
+                resolvedAt: currentTimeText(),
+                resolvedHow: "COUNTER",
+              }
+            : item,
+        ),
+      );
+      return undefined;
+    },
+    [penalties],
+  );
+
+  // The canteen decides the employee does not have to pay this penalty.
+  const waivePenalty = useCallback(
+    (penaltyId: string): string | undefined => {
+      const penalty = penalties.find((item) => item.id === penaltyId);
+      if (!penalty) return "Penalty not found";
+      if (penalty.status !== "UNPAID") return "This penalty is already settled";
+
+      setPenalties((current) =>
+        current.map((item) =>
+          item.id === penaltyId
+            ? {
+                ...item,
+                status: "WAIVED",
+                resolvedAt: currentTimeText(),
+                resolvedHow: "WAIVED",
+              }
+            : item,
+        ),
+      );
+      return undefined;
+    },
+    [penalties],
   );
 
   // Demo only. In the real app a new order arriving from the database triggers
@@ -146,7 +232,6 @@ export function AdminOrdersProvider({ children }: { children: ReactNode }) {
         : [];
     });
 
-    const clock = new Date();
     const order: Order = {
       id: `order-${number}`,
       orderNumber: `A${number}`,
@@ -157,7 +242,7 @@ export function AdminOrdersProvider({ children }: { children: ReactNode }) {
       orderStatus: "CONFIRMED",
       paymentStatus: template.paymentMethod === "UPI" ? "SUCCESS" : "PENDING",
       paymentMethod: template.paymentMethod,
-      placedAt: `${DEMO_TODAY}T${pad(clock.getHours())}:${pad(clock.getMinutes())}`,
+      placedAt: currentTimeText(),
     };
 
     setOrders((current) => [order, ...current]);
@@ -196,6 +281,9 @@ export function AdminOrdersProvider({ children }: { children: ReactNode }) {
         orders,
         changeStatus,
         markCounterPaid,
+        penalties,
+        markPenaltyPaid,
+        waivePenalty,
         simulateNewOrder,
         soundEnabled,
         toggleSound,

@@ -1,7 +1,6 @@
 import type { Penalty } from "@/types/penalty";
 
-// Sample unpaid penalties for this step only.
-// Later the server works these out from real no-show orders.
+// Sample UNPAID penalties. The employee checkout demo uses these.
 export const samplePenalties: Penalty[] = [
   {
     id: "pen-001",
@@ -16,6 +15,30 @@ export const samplePenalties: Penalty[] = [
     amount: 85,
     status: "UNPAID",
     missedDate: "2026-11-25",
+  },
+];
+
+// Sample SETTLED penalties for the admin history.
+// Kept separate on purpose: the checkout demo expects its list to hold
+// unpaid penalties only.
+export const sampleResolvedPenalties: Penalty[] = [
+  {
+    id: "pen-094",
+    orderNumber: "A094",
+    amount: 60,
+    status: "PAID",
+    missedDate: "2026-11-23",
+    resolvedAt: "2026-11-25T13:10",
+    resolvedHow: "COUNTER",
+  },
+  {
+    id: "pen-095",
+    orderNumber: "A095",
+    amount: 40,
+    status: "WAIVED",
+    missedDate: "2026-11-23",
+    resolvedAt: "2026-11-25T15:30",
+    resolvedHow: "WAIVED",
   },
 ];
 
