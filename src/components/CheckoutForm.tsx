@@ -9,7 +9,7 @@ import OrderSummary from "@/components/OrderSummary";
 import PaymentMethod from "@/components/PaymentMethod";
 import PenaltyNotice from "@/components/PenaltyNotice";
 import { formatPrice } from "@/lib/format";
-import { getCartTotals, resolveCartLines, sampleCart } from "@/lib/mock-cart";
+import { useCart } from "@/components/CartProvider";
 import {
   PICKUP_HOURS_TEXT,
   PICKUP_RULES,
@@ -59,9 +59,8 @@ export default function CheckoutForm() {
     };
   }, []);
 
-  // Sample cart for now. Phase 2 swaps in the real cart.
-  const lines = resolveCartLines(sampleCart);
-  const { total } = getCartTotals(lines);
+    // The real cart (Phase 2).
+  const { lines, total, isReady: cartReady } = useCart();
 
   const dateOptions = now ? getPickupDates(now) : [];
   const timeOptions =
@@ -98,6 +97,39 @@ export default function CheckoutForm() {
     setPassedChecks(Object.keys(foundErrors).length === 0);
   }
 
+    // Wait until the saved cart has been read from the browser.
+  if (!cartReady) {
+    return (
+      <p
+        role="status"
+        className="rounded-2xl border border-orange-100 bg-white px-6 py-16 text-center text-gray-600"
+      >
+        Loading your cart...
+      </p>
+    );
+  }
+
+  // Sold-out items must be removed before checking out.
+  const soldOutLines = lines.filter((line) => !line.food.available);
+  if (soldOutLines.length > 0) {
+    return (
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 px-6 py-10 text-center">
+        <h2 className="text-lg font-semibold text-amber-900">
+          Some items are sold out
+        </h2>
+        <p className="mt-1 text-sm text-amber-900">
+          Remove {soldOutLines.map((line) => line.food.name).join(", ")} from
+          your cart to continue.
+        </p>
+        <Link
+          href="/cart"
+          className="mt-6 inline-block rounded-lg bg-orange-500 px-6 py-3 font-semibold text-white transition-colors hover:bg-orange-600"
+        >
+          Back to cart
+        </Link>
+      </div>
+    );
+  } 
   // Empty state
   if (lines.length === 0) {
     return (

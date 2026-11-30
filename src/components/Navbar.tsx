@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Menu, ShoppingCart, UtensilsCrossed, X } from "lucide-react";
+import { useCart } from "@/components/CartProvider";
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -14,8 +15,8 @@ export default function Navbar() {
   // Is the mobile menu open? false = closed
   const [isOpen, setIsOpen] = useState(false);
 
-  // Placeholder. In Phase 2 this will come from the real cart.
-  const cartCount: number = 0;
+    // The number of items in the real cart.
+  const { itemCount: cartCount } = useCart();
 
   return (
     <header className="sticky top-0 z-50 border-b border-orange-100 bg-white/90 backdrop-blur">

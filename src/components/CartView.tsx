@@ -1,33 +1,33 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ShoppingBag, Trash2 } from "lucide-react";
 import CartItemRow from "@/components/CartItemRow";
+import { useCart } from "@/components/CartProvider";
 import { formatPrice } from "@/lib/format";
-import { getCartTotals, resolveCartLines, sampleCart } from "@/lib/mock-cart";
-import type { CartEntry } from "@/lib/mock-cart";
 
 export default function CartView() {
-  const [entries, setEntries] = useState<CartEntry[]>(sampleCart);
+  const {
+    lines,
+    itemCount,
+    subtotal,
+    total,
+    isReady,
+    setQuantity,
+    removeItem,
+    clearCart,
+  } = useCart();
 
-  const lines = resolveCartLines(entries);
-  const { itemCount, subtotal, total } = getCartTotals(lines);
-
-  function changeQuantity(foodId: string, quantity: number) {
-    setEntries((current) =>
-      current.map((entry) =>
-        entry.foodId === foodId ? { ...entry, quantity } : entry,
-      ),
+  // The saved cart is read in the browser, so wait for it.
+  if (!isReady) {
+    return (
+      <p
+        role="status"
+        className="rounded-2xl border border-orange-100 bg-white px-6 py-16 text-center text-gray-600"
+      >
+        Loading your cart...
+      </p>
     );
-  }
-
-  function removeItem(foodId: string) {
-    setEntries((current) => current.filter((entry) => entry.foodId !== foodId));
-  }
-
-  function clearCart() {
-    setEntries([]);
   }
 
   // Empty state
@@ -51,6 +51,16 @@ export default function CartView() {
     );
   }
 
+  // An item can become sold out after it was added. It must be removed first.
+  const soldOutLines = lines.filter((line) => !line.food.available);
+  const hasSoldOut = soldOutLines.length > 0;
+
+  function handleClear() {
+    if (window.confirm("Remove all items from your cart?")) {
+      clearCart();
+    }
+  }
+
   return (
     <div className="grid gap-8 lg:grid-cols-3">
       {/* Item list */}
@@ -62,7 +72,7 @@ export default function CartView() {
               food={line.food}
               quantity={line.quantity}
               onQuantityChange={(quantity) =>
-                changeQuantity(line.food.id, quantity)
+                setQuantity(line.food.id, quantity)
               }
               onRemove={() => removeItem(line.food.id)}
             />
@@ -79,7 +89,7 @@ export default function CartView() {
           </Link>
           <button
             type="button"
-            onClick={clearCart}
+            onClick={handleClear}
             className="inline-flex items-center gap-1 text-sm font-medium text-gray-500 hover:text-red-600"
           >
             <Trash2 size={16} aria-hidden="true" />
@@ -109,14 +119,34 @@ export default function CartView() {
           </div>
         </dl>
 
-        <Link
-          href="/checkout"
-          className="mt-6 block rounded-lg bg-orange-500 px-6 py-3 text-center font-semibold text-white transition-colors hover:bg-orange-600"
-        >
-          Proceed to checkout
-        </Link>
+        {hasSoldOut ? (
+          <>
+            <p
+              role="alert"
+              className="mt-6 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900"
+            >
+              {soldOutLines.map((line) => line.food.name).join(", ")}{" "}
+              {soldOutLines.length === 1 ? "is" : "are"} sold out. Remove{" "}
+              {soldOutLines.length === 1 ? "it" : "them"} to continue.
+            </p>
+            <button
+              type="button"
+              disabled
+              className="mt-3 block w-full cursor-not-allowed rounded-lg bg-gray-200 px-6 py-3 text-center font-semibold text-gray-400"
+            >
+              Proceed to checkout
+            </button>
+          </>
+        ) : (
+          <Link
+            href="/checkout"
+            className="mt-6 block rounded-lg bg-orange-500 px-6 py-3 text-center font-semibold text-white transition-colors hover:bg-orange-600"
+          >
+            Proceed to checkout
+          </Link>
+        )}
         <p className="mt-3 text-center text-xs text-gray-500">
-          You will pay with UPI at checkout.
+          You can pay with UPI or at the counter at checkout.
         </p>
       </aside>
     </div>

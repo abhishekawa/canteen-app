@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
+import { MAX_QUANTITY } from "@/components/CartProvider";
 import QuantitySelector from "@/components/QuantitySelector";
 import { formatPrice } from "@/lib/format";
 import type { FoodItem } from "@/types/food";
@@ -39,12 +40,21 @@ export default function CartItemRow({
             <p className="text-sm text-gray-500">
               {formatPrice(food.price)} each
             </p>
+            {!food.available && (
+              <p className="text-sm font-medium text-red-600">
+                Sold out. Remove it to continue.
+              </p>
+            )}
           </div>
         </div>
 
         {/* Quantity, line total, remove */}
         <div className="flex items-center justify-between gap-2 sm:justify-end sm:gap-4">
-          <QuantitySelector value={quantity} onChange={onQuantityChange} />
+          <QuantitySelector
+            value={quantity}
+            onChange={onQuantityChange}
+            max={MAX_QUANTITY}
+          />
           <p className="w-16 text-right font-semibold text-gray-900">
             {formatPrice(food.price * quantity)}
           </p>

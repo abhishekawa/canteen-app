@@ -1,11 +1,25 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { useCart } from "@/components/CartProvider";
 import { formatPrice } from "@/lib/format";
 import type { FoodItem } from "@/types/food";
 
 // "props" are the inputs a component receives. This card receives one food item.
 export default function FoodCard({ food }: { food: FoodItem }) {
+  const { lines, addItem } = useCart();
+  const [error, setError] = useState<string | null>(null);
+
   const detailsHref = `/food/${food.id}`;
+  const inCart =
+    lines.find((line) => line.food.id === food.id)?.quantity ?? 0;
+
+  function handleAdd() {
+    // addItem returns a message when the item cannot be added.
+    setError(addItem(food.id) ?? null);
+  }
 
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-orange-100 bg-white shadow-sm">
@@ -34,19 +48,27 @@ export default function FoodCard({ food }: { food: FoodItem }) {
         <p className="mt-1 flex-1 text-sm text-gray-600">{food.description}</p>
 
         <div className="mt-4 flex items-center justify-between gap-2">
-          <span
-            className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-              food.available
-                ? "bg-green-100 text-green-700"
-                : "bg-gray-100 text-gray-500"
-            }`}
-          >
-            {food.available ? "Available" : "Sold out"}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                food.available
+                  ? "bg-green-100 text-green-700"
+                  : "bg-gray-100 text-gray-500"
+              }`}
+            >
+              {food.available ? "Available" : "Sold out"}
+            </span>
+            <span
+              aria-live="polite"
+              className="text-xs font-medium text-orange-700"
+            >
+              {inCart > 0 ? `${inCart} in cart` : ""}
+            </span>
+          </div>
 
-          {/* Not wired up yet. We connect it to the real cart in Phase 2. */}
           <button
             type="button"
+            onClick={handleAdd}
             disabled={!food.available}
             className="inline-flex items-center gap-1 rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400"
           >
@@ -54,6 +76,12 @@ export default function FoodCard({ food }: { food: FoodItem }) {
             Add
           </button>
         </div>
+
+        {error && (
+          <p role="alert" className="mt-2 text-xs text-red-600">
+            {error}
+          </p>
+        )}
       </div>
     </article>
   );
