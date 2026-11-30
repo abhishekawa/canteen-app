@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import StatCard from "@/components/StatCard";
 import { useAdminOrders } from "@/components/AdminOrdersProvider";
+import { useAdminCatalog } from "@/components/AdminCatalogProvider";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/StatusBadge";
 import { DEMO_TODAY, getDashboardStats } from "@/lib/admin-stats";
 import { formatPrice } from "@/lib/format";
@@ -28,6 +29,9 @@ function plural(count: number, one: string, many: string): string {
 export default function AdminDashboardPage() {
       const { orders, penalties } = useAdminOrders();
   const stats = getDashboardStats(orders, penalties);
+  const { foods } = useAdminCatalog();
+  const activeFoods = foods.filter((food) => food.active);
+  const soldOutCount = activeFoods.filter((food) => !food.available).length;
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -76,8 +80,8 @@ export default function AdminDashboardPage() {
         />
         <StatCard
           label="Food items"
-          value={String(stats.foodCount)}
-          hint={`${stats.soldOutCount} sold out`}
+          value={String(activeFoods.length)}
+          hint={`${soldOutCount} sold out`}
           Icon={UtensilsCrossed}
           href="/admin/food"
         />

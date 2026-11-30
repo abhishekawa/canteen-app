@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import AdminAlertPanel from "@/components/AdminAlertPanel";
+import { AdminCatalogProvider } from "@/components/AdminCatalogProvider";
 import { AdminOrdersProvider } from "@/components/AdminOrdersProvider";
 import AdminShell from "@/components/AdminShell";
 
@@ -13,8 +14,10 @@ export const metadata: Metadata = {
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <AdminOrdersProvider>
-      <AdminShell>{children}</AdminShell>
-      <AdminAlertPanel />
+      <AdminCatalogProvider>
+        <AdminShell>{children}</AdminShell>
+        <AdminAlertPanel />
+      </AdminCatalogProvider>
     </AdminOrdersProvider>
   );
 }
