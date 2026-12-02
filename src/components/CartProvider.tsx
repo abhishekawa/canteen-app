@@ -12,8 +12,9 @@ import type { ReactNode } from "react";
 import { getFoodById } from "@/lib/mock-data";
 import { getCartTotals, resolveCartLines } from "@/lib/mock-cart";
 import type { CartEntry, CartLine } from "@/lib/mock-cart";
+import { MAX_QUANTITY } from "@/lib/cart-rules";
 
-export const MAX_QUANTITY = 10; // the most of one item in a single order
+export { MAX_QUANTITY }; // re-exported so other components can keep importing it from here
 const STORAGE_KEY = "smart-canteen-cart-v1";
 
 interface CartContextValue {
