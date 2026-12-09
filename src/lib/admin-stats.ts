@@ -4,9 +4,15 @@ import { getPenaltyTotal } from "@/lib/mock-penalties";
 import type { Order, OrderStatus } from "@/types/order";
 import type { Penalty } from "@/types/penalty";
 
-// The sample "today". Our sample orders are on this date.
-// The real dashboard will use the real date and the database.
-export const DEMO_TODAY = "2026-11-26";
+function pad(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+// Today's date as "2026-12-09". Kept under its old name so other files keep working.
+export const DEMO_TODAY = (() => {
+  const now = new Date();
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+})();
 
 // "allOrders" must be newest first.
 export function getDashboardStats(allOrders: Order[], penalties: Penalty[]) {

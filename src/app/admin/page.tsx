@@ -15,7 +15,7 @@ import StatCard from "@/components/StatCard";
 import { useAdminOrders } from "@/components/AdminOrdersProvider";
 import { useAdminCatalog } from "@/components/AdminCatalogProvider";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/StatusBadge";
-import { DEMO_TODAY, getDashboardStats } from "@/lib/admin-stats";
+import { getDashboardStats } from "@/lib/admin-stats";
 import { formatPrice } from "@/lib/format";
 import { getOrderTotal } from "@/lib/mock-orders";
 import { formatDateValue, formatTimeValue } from "@/lib/order-format";
@@ -36,9 +36,8 @@ export default function AdminDashboardPage() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-      <p className="mt-1 text-sm text-gray-600">
-        Sample data for {formatDateValue(DEMO_TODAY)}. Revenue counts paid
-        orders only.
+            <p className="mt-1 text-sm text-gray-600">
+        Orders placed today. Revenue counts paid orders only.
       </p>
 
       {/* Today at a glance */}

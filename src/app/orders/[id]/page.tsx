@@ -2,31 +2,25 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import AutoRefresh from "@/components/AutoRefresh";
 import OrderDetailsCard from "@/components/OrderDetailsCard";
 import OrderTracker from "@/components/OrderTracker";
-import { getOrderById } from "@/lib/mock-orders";
 import { formatPlacedAt } from "@/lib/order-format";
+import { findOrder, isDemoStoreEnabled } from "@/lib/order-store";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Track order | Smart Canteen",
+};
 
 type OrderPageProps = {
   params: Promise<{ id: string }>;
 };
 
-export async function generateMetadata({
-  params,
-}: OrderPageProps): Promise<Metadata> {
-  const { id } = await params;
-  const order = getOrderById(id);
-
-  return {
-    title: order
-      ? `Order #${order.orderNumber} | Smart Canteen`
-      : "Order not found | Smart Canteen",
-  };
-}
-
 export default async function OrderTrackingPage({ params }: OrderPageProps) {
   const { id } = await params;
-  const order = getOrderById(id);
+  const order = isDemoStoreEnabled() ? await findOrder(id) : undefined;
 
   if (!order) {
     notFound();
@@ -34,6 +28,8 @@ export default async function OrderTrackingPage({ params }: OrderPageProps) {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <AutoRefresh />
+
       <Link
         href="/orders"
         className="inline-flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-orange-600"

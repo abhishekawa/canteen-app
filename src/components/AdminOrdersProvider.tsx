@@ -1,10 +1,16 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 import { DEMO_TODAY } from "@/lib/admin-stats";
-import { getFoodById } from "@/lib/mock-data";
-import { getOrderTotal, getOrdersNewestFirst } from "@/lib/mock-orders";
+import { getOrderTotal } from "@/lib/mock-orders";
 import {
   samplePenalties,
   sampleResolvedPenalties,
@@ -14,21 +20,28 @@ import { getBlockReason } from "@/lib/order-transitions";
 import type { Order, OrderStatus, PaymentMethodType } from "@/types/order";
 import type { Penalty } from "@/types/penalty";
 
+const POLL_MS = 4000; // how often the admin area asks the server for orders
+
 export interface NewOrderAlert {
   orderId: string;
   orderNumber: string;
   total: number;
   paymentMethod: PaymentMethodType;
+  customerName?: string;
 }
 
 interface AdminOrdersContextValue {
   orders: Order[];
+  isLoaded: boolean;
+  loadError: string | null;
+  actionError: string | null;
+  dismissActionError: () => void;
+  // These return a message when something is not allowed, or undefined when it worked.
   changeStatus: (orderId: string, next: OrderStatus) => string | undefined;
   markCounterPaid: (orderId: string) => string | undefined;
   penalties: Penalty[];
   markPenaltyPaid: (penaltyId: string) => string | undefined;
   waivePenalty: (penaltyId: string) => string | undefined;
-  simulateNewOrder: () => void;
   soundEnabled: boolean;
   toggleSound: () => void;
   testSound: () => void;
@@ -38,55 +51,110 @@ interface AdminOrdersContextValue {
 
 const AdminOrdersContext = createContext<AdminOrdersContextValue | null>(null);
 
-// Sample orders for the "Simulate new order" demo button.
-const sampleNewOrders: {
-  paymentMethod: PaymentMethodType;
-  items: { foodId: string; quantity: number }[];
-}[] = [
-  {
-    paymentMethod: "UPI",
-    items: [
-      { foodId: "food-001", quantity: 2 },
-      { foodId: "food-009", quantity: 1 },
-    ],
-  },
-  {
-    paymentMethod: "COUNTER",
-    items: [
-      { foodId: "food-004", quantity: 1 },
-      { foodId: "food-007", quantity: 2 },
-    ],
-  },
-  { paymentMethod: "UPI", items: [{ foodId: "food-013", quantity: 1 }] },
-  {
-    paymentMethod: "COUNTER",
-    items: [
-      { foodId: "food-010", quantity: 1 },
-      { foodId: "food-011", quantity: 1 },
-    ],
-  },
-];
-
 function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
 
-// "2026-11-26T14:05": the sample "today" plus the current clock time.
+// "2026-12-09T14:05": today's date plus the current clock time.
 function currentTimeText(): string {
   const clock = new Date();
   return `${DEMO_TODAY}T${pad(clock.getHours())}:${pad(clock.getMinutes())}`;
 }
 
 export function AdminOrdersProvider({ children }: { children: ReactNode }) {
-  // Newest first. New orders are added at the top.
-  const [orders, setOrders] = useState<Order[]>(() => getOrdersNewestFirst());
+  // Newest first. The server is the source of truth: it is asked every few seconds.
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  // Penalties are still sample data until the database is connected.
   const [penalties, setPenalties] = useState<Penalty[]>(() => [
     ...samplePenalties,
     ...sampleResolvedPenalties,
   ]);
+
   const [soundEnabled, setSoundEnabled] = useState(false);
-  const [newOrderAlert, setNewOrderAlert] = useState<NewOrderAlert | null>(
-    null,
+  const [newOrderAlert, setNewOrderAlert] = useState<NewOrderAlert | null>(null);
+
+  // The ids of orders already seen, so only NEW orders trigger the alert.
+  const knownIds = useRef<Set<string> | null>(null);
+  const soundOn = useRef(false);
+
+  useEffect(() => {
+    soundOn.current = soundEnabled;
+  }, [soundEnabled]);
+
+  // Asks the server for all orders and raises the alert for new ones.
+  const refresh = useCallback(async () => {
+    try {
+      const response = await fetch("/api/admin/orders", { cache: "no-store" });
+      if (!response.ok) throw new Error("bad response");
+      const data = (await response.json()) as { orders: Order[] };
+      const list = data.orders;
+
+      if (knownIds.current === null) {
+        // First load: orders that already exist do not raise an alert.
+        knownIds.current = new Set(list.map((order) => order.id));
+      } else {
+        const seen = knownIds.current;
+        const fresh = list.filter((order) => !seen.has(order.id));
+        if (fresh.length > 0) {
+          fresh.forEach((order) => seen.add(order.id));
+          const newest = fresh[0];
+          setNewOrderAlert({
+            orderId: newest.id,
+            orderNumber: newest.orderNumber,
+            total: getOrderTotal(newest),
+            paymentMethod: newest.paymentMethod,
+            customerName: newest.customerName,
+          });
+          if (soundOn.current) playNewOrderSound();
+        }
+      }
+
+      setOrders(list);
+      setLoadError(null);
+    } catch {
+      setLoadError("Could not load orders. Check that the server is running.");
+    } finally {
+      setIsLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const first = setTimeout(refresh, 0);
+    const timer = setInterval(refresh, POLL_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [refresh]);
+
+  // Sends a change to the server, then re-reads the real state.
+  // If the server refuses, the screen goes back to what the server has.
+  const sendChange = useCallback(
+    async (orderId: string, body: Record<string, string>) => {
+      try {
+        const response = await fetch(`/api/admin/orders/${orderId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!response.ok) {
+          const data = (await response.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          setActionError(data?.error ?? "The change could not be saved.");
+        }
+      } catch {
+        setActionError(
+          "The change could not be saved. Check that the server is running.",
+        );
+      }
+      await refresh();
+    },
+    [refresh],
   );
 
   const changeStatus = useCallback(
@@ -104,6 +172,7 @@ export function AdminOrdersProvider({ children }: { children: ReactNode }) {
         order.paymentMethod === "COUNTER" &&
         order.paymentStatus === "PENDING";
 
+      setActionError(null);
       setOrders((current) =>
         current.map((item) =>
           item.id === orderId ? { ...item, orderStatus: next } : item,
@@ -129,9 +198,10 @@ export function AdminOrdersProvider({ children }: { children: ReactNode }) {
         );
       }
 
+      void sendChange(orderId, { action: "status", status: next });
       return undefined;
     },
-    [orders],
+    [orders, sendChange],
   );
 
   const markCounterPaid = useCallback(
@@ -146,6 +216,7 @@ export function AdminOrdersProvider({ children }: { children: ReactNode }) {
         return "This order is closed";
       }
 
+      setActionError(null);
       setOrders((current) =>
         current.map((item) =>
           item.id === orderId
@@ -153,9 +224,11 @@ export function AdminOrdersProvider({ children }: { children: ReactNode }) {
             : item,
         ),
       );
+
+      void sendChange(orderId, { action: "markPaid" });
       return undefined;
     },
-    [orders],
+    [orders, sendChange],
   );
 
   // The admin received the penalty money at the counter.
@@ -206,55 +279,6 @@ export function AdminOrdersProvider({ children }: { children: ReactNode }) {
     [penalties],
   );
 
-  // Demo only. In the real app a new order arriving from the database triggers
-  // the same alert (Phases 7 and 8), and this function is deleted.
-  const simulateNewOrder = useCallback(() => {
-    const highest = orders.reduce(
-      (max, item) =>
-        Math.max(max, Number(item.orderNumber.replace(/\D/g, ""))),
-      0,
-    );
-    const number = highest + 1;
-    const template = sampleNewOrders[number % sampleNewOrders.length];
-
-    const items = template.items.flatMap(({ foodId, quantity }, index) => {
-      const food = getFoodById(foodId);
-      return food
-        ? [
-            {
-              id: `oi-${number}-${index + 1}`,
-              foodId,
-              name: food.name,
-              unitPrice: food.price, // the price at the time of the order
-              quantity,
-            },
-          ]
-        : [];
-    });
-
-    const order: Order = {
-      id: `order-${number}`,
-      orderNumber: `A${number}`,
-      items,
-      pickupDate: DEMO_TODAY,
-      pickupTime: "15:00",
-      notes: "",
-      orderStatus: "CONFIRMED",
-      paymentStatus: template.paymentMethod === "UPI" ? "SUCCESS" : "PENDING",
-      paymentMethod: template.paymentMethod,
-      placedAt: currentTimeText(),
-    };
-
-    setOrders((current) => [order, ...current]);
-    setNewOrderAlert({
-      orderId: order.id,
-      orderNumber: order.orderNumber,
-      total: getOrderTotal(order),
-      paymentMethod: order.paymentMethod,
-    });
-    if (soundEnabled) playNewOrderSound();
-  }, [orders, soundEnabled]);
-
   const toggleSound = useCallback(() => {
     if (soundEnabled) {
       setSoundEnabled(false);
@@ -275,16 +299,23 @@ export function AdminOrdersProvider({ children }: { children: ReactNode }) {
     setNewOrderAlert(null);
   }, []);
 
+  const dismissActionError = useCallback(() => {
+    setActionError(null);
+  }, []);
+
   return (
     <AdminOrdersContext.Provider
       value={{
         orders,
+        isLoaded,
+        loadError,
+        actionError,
+        dismissActionError,
         changeStatus,
         markCounterPaid,
         penalties,
         markPenaltyPaid,
         waivePenalty,
-        simulateNewOrder,
         soundEnabled,
         toggleSound,
         testSound,

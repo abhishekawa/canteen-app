@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, Lock, ShoppingBag } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, ShoppingBag } from "lucide-react";
+import { useCart } from "@/components/CartProvider";
 import FormField from "@/components/FormField";
 import OrderSummary from "@/components/OrderSummary";
 import PaymentMethod from "@/components/PaymentMethod";
-import PenaltyNotice from "@/components/PenaltyNotice";
 import { formatPrice } from "@/lib/format";
-import { useCart } from "@/components/CartProvider";
+import { makeRequestId, rememberOrderId } from "@/lib/my-orders";
 import {
   PICKUP_HOURS_TEXT,
   PICKUP_RULES,
@@ -17,7 +18,6 @@ import {
   getPickupSlots,
 } from "@/lib/pickup";
 import type { PickupOption } from "@/lib/pickup";
-import { usePenaltyCheck } from "@/lib/use-penalty-check";
 import { NOTES_MAX_LENGTH, validateCheckout } from "@/lib/validations/checkout";
 import type {
   CheckoutErrors,
@@ -31,19 +31,24 @@ const initialValues: CheckoutValues = {
   pickupDate: "",
   pickupTime: "",
   notes: "",
-  paymentMethod: "UPI",
+  paymentMethod: "COUNTER",
 };
 
 const cardClass =
   "rounded-2xl border border-orange-100 bg-white p-6 shadow-sm";
 
 export default function CheckoutForm() {
+  const router = useRouter();
+  const { lines, total, isReady: cartReady, clearCart } = useCart();
+
   const [values, setValues] = useState<CheckoutValues>(initialValues);
   const [errors, setErrors] = useState<CheckoutErrors>({});
-  const [passedChecks, setPassedChecks] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  // Unpaid penalty status. All hooks must stay ABOVE the early return below.
-  const penalty = usePenaltyCheck();
+  // One id for this checkout attempt. If the button is clicked twice,
+  // the server sees the same id and creates only one order.
+  const [requestId] = useState(() => makeRequestId());
 
   // The current time. It stays null until the page has loaded in the browser,
   // so the server and browser never disagree about the available time slots.
@@ -58,9 +63,6 @@ export default function CheckoutForm() {
       clearInterval(timer);
     };
   }, []);
-
-    // The real cart (Phase 2).
-  const { lines, total, isReady: cartReady } = useCart();
 
   const dateOptions = now ? getPickupDates(now) : [];
   const timeOptions =
@@ -80,24 +82,73 @@ export default function CheckoutForm() {
       if (name === "pickupDate") delete next.pickupTime;
       return next;
     });
-    setPassedChecks(false);
+    setSubmitError(null);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    // An unpaid penalty blocks ordering. In Phase 7 the server enforces this
-    // too, because anyone can bypass a disabled button in their browser.
-    if (penalty.blocked) return;
+    if (isSubmitting) return;
 
     const checkTime = new Date(); // check against the real time right now
     setNow(checkTime);
     const foundErrors = validateCheckout(values, checkTime);
     setErrors(foundErrors);
-    setPassedChecks(Object.keys(foundErrors).length === 0);
+    if (Object.keys(foundErrors).length > 0) return;
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      // Only ids and quantities are sent. The server looks up the real prices.
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestId,
+          items: lines.map((line) => ({
+            foodId: line.food.id,
+            quantity: line.quantity,
+          })),
+          fullName: values.fullName,
+          phone: values.phone,
+          employeeId: values.employeeId,
+          pickupDate: values.pickupDate,
+          pickupTime: values.pickupTime,
+          notes: values.notes,
+          paymentMethod: values.paymentMethod,
+        }),
+      });
+
+      const data = (await response.json().catch(() => null)) as {
+        order?: { id?: string };
+        error?: string;
+        problems?: { message: string }[];
+      } | null;
+
+      if (response.ok && data?.order?.id) {
+        rememberOrderId(data.order.id);
+        clearCart();
+        router.push(`/order-confirmation/${data.order.id}`);
+        return; // stay in the "submitting" state while the next page loads
+      }
+
+      if (response.status === 422 && data?.problems) {
+        setSubmitError(
+          `${data.problems.map((problem) => problem.message).join(". ")}. Please update your cart.`,
+        );
+      } else {
+        setSubmitError(data?.error ?? "Something went wrong. Please try again.");
+      }
+    } catch {
+      setSubmitError(
+        "Could not reach the server. Check your connection and try again.",
+      );
+    }
+
+    setIsSubmitting(false);
   }
 
-    // Wait until the saved cart has been read from the browser.
+  // Wait until the saved cart has been read from the browser.
   if (!cartReady) {
     return (
       <p
@@ -129,7 +180,8 @@ export default function CheckoutForm() {
         </Link>
       </div>
     );
-  } 
+  }
+
   // Empty state
   if (lines.length === 0) {
     return (
@@ -157,11 +209,6 @@ export default function CheckoutForm() {
       noValidate
       className="grid gap-8 lg:grid-cols-3"
     >
-      {/* Unpaid penalty notice (full width, above everything) */}
-      <div className="lg:col-span-3">
-        <PenaltyNotice penalty={penalty} />
-      </div>
-
       <div className="space-y-6 lg:col-span-2">
         {/* 1. Your details */}
         <section className={cardClass}>
@@ -296,30 +343,21 @@ export default function CheckoutForm() {
         </section>
       </div>
 
-      {/* Summary and pay button */}
+      {/* Summary and place-order button */}
       <aside className="h-fit rounded-2xl border border-orange-100 bg-white p-6 shadow-sm lg:sticky lg:top-24">
         <OrderSummary lines={lines} />
 
         <button
           type="submit"
-          disabled={penalty.blocked}
-          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-orange-500 px-6 py-3 font-semibold text-white transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 disabled:hover:bg-gray-200"
+          disabled={isSubmitting}
+          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-orange-500 px-6 py-3 font-semibold text-white transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:hover:bg-gray-300"
         >
-          {values.paymentMethod === "UPI" ? (
-            <>
-              <Lock size={16} aria-hidden="true" />
-              Pay {formatPrice(total)} with UPI
-            </>
-          ) : (
-            <>Place order (pay {formatPrice(total)} at counter)</>
-          )}
+          {isSubmitting
+            ? "Placing your order..."
+            : values.paymentMethod === "UPI"
+              ? `Pay ${formatPrice(total)} with UPI`
+              : `Place order (pay ${formatPrice(total)} at counter)`}
         </button>
-
-        {penalty.blocked && (
-          <p role="status" className="mt-3 text-sm text-amber-800">
-            Pay your unpaid penalty above to place a new order.
-          </p>
-        )}
 
         {hasErrors && (
           <p role="alert" className="mt-3 text-sm text-red-600">
@@ -327,20 +365,18 @@ export default function CheckoutForm() {
           </p>
         )}
 
-        {passedChecks && (
-          <div
-            role="status"
-            className="mt-3 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800"
+        {submitError && (
+          <p
+            role="alert"
+            className="mt-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
           >
-            Your details look valid. Orders and payment aren&apos;t connected
-            yet. We add them in later phases.
-          </div>
+            {submitError}
+          </p>
         )}
 
         <p className="mt-3 text-center text-xs text-gray-500">
-          {values.paymentMethod === "UPI"
-            ? "Your order is confirmed only after payment succeeds."
-            : "Your order is confirmed right away. Pay at the counter when you collect it."}
+          The canteen approves your order. Pay at the counter when you collect
+          it.
         </p>
 
         <Link

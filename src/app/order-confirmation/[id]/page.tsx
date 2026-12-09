@@ -3,9 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, Clock, Info, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import AutoRefresh from "@/components/AutoRefresh";
 import OrderDetailsCard from "@/components/OrderDetailsCard";
-import { getOrderById } from "@/lib/mock-orders";
+import { findOrder, isDemoStoreEnabled } from "@/lib/order-store";
 import type { Order } from "@/types/order";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Order confirmation | Smart Canteen",
@@ -22,13 +25,38 @@ interface Banner {
   circleClass: string;
 }
 
-// What to tell the user depends on the payment method and PAYMENT status.
+// What to tell the employee depends on the order status, the payment method and the PAYMENT status.
 function getBanner(order: Order): Banner {
+  if (order.orderStatus === "CANCELLED") {
+    return {
+      title: "Order cancelled",
+      text: "The canteen cancelled this order.",
+      Icon: X,
+      circleClass: "bg-red-100 text-red-700",
+    };
+  }
+  if (order.orderStatus === "NO_SHOW") {
+    return {
+      title: "Order not collected",
+      text: "This order was not collected.",
+      Icon: Info,
+      circleClass: "bg-orange-100 text-orange-700",
+    };
+  }
+
   // A counter order has no online payment, so "pending" is normal here.
   if (order.paymentMethod === "COUNTER" && order.paymentStatus === "PENDING") {
+    if (order.orderStatus === "PLACED") {
+      return {
+        title: "Order placed",
+        text: "Waiting for the canteen to approve your order. This page updates by itself.",
+        Icon: Clock,
+        circleClass: "bg-amber-100 text-amber-700",
+      };
+    }
     return {
-      title: "Order confirmed",
-      text: "Please pay at the counter when you collect your order.",
+      title: "Order approved",
+      text: "The canteen has approved your order. Pay at the counter when you collect it.",
       Icon: Check,
       circleClass: "bg-green-100 text-green-700",
     };
@@ -71,7 +99,7 @@ export default async function OrderConfirmationPage({
   params,
 }: ConfirmationProps) {
   const { id } = await params;
-  const order = getOrderById(id);
+  const order = isDemoStoreEnabled() ? await findOrder(id) : undefined;
 
   if (!order) {
     notFound();
@@ -82,6 +110,8 @@ export default async function OrderConfirmationPage({
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+      <AutoRefresh />
+
       <div className="flex flex-col items-center text-center">
         <span
           className={`flex h-16 w-16 items-center justify-center rounded-full ${banner.circleClass}`}

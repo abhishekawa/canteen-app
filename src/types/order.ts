@@ -58,7 +58,7 @@ export interface OrderItem {
 
 export interface Order {
   id: string; // used in the web address
-  orderNumber: string; // the short number shown to people, like "A102"
+  orderNumber: string; // the short number shown to people, like "A1001"
   items: OrderItem[];
   pickupDate: string; // "2026-11-26"
   pickupTime: string; // "13:15"
@@ -67,5 +67,9 @@ export interface Order {
   paymentStatus: PaymentStatus;
   paymentMethod: PaymentMethodType;
   placedAt: string; // "2026-11-26T12:40" (local time, no time zone conversion)
-  paidAt?: string; // when the payment was recorded as paid, same format as placedAt (optional)
+  paidAt?: string; // when the payment was recorded as paid, same format as placedAt
+  requestId?: string; // lets the server ignore a repeated submit of the same checkout
+  customerName?: string;
+  customerPhone?: string;
+  employeeId?: string;
 }

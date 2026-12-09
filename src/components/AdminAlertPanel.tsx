@@ -13,9 +13,11 @@ export default function AdminAlertPanel() {
     soundEnabled,
     toggleSound,
     testSound,
-    simulateNewOrder,
     newOrderAlert,
     dismissAlert,
+    loadError,
+    actionError,
+    dismissActionError,
   } = useAdminOrders();
 
   // No panel on the login page.
@@ -34,6 +36,9 @@ export default function AdminAlertPanel() {
                 New order #{newOrderAlert.orderNumber}
               </p>
               <p className="text-sm text-orange-800">
+                {newOrderAlert.customerName
+                  ? `${newOrderAlert.customerName} | `
+                  : ""}
                 {formatPrice(newOrderAlert.total)} |{" "}
                 {PAYMENT_METHOD_LABELS[newOrderAlert.paymentMethod]}
               </p>
@@ -57,6 +62,32 @@ export default function AdminAlertPanel() {
         </div>
       )}
 
+      {actionError && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800 shadow-lg"
+        >
+          <p>{actionError}</p>
+          <button
+            type="button"
+            onClick={dismissActionError}
+            aria-label="Dismiss error"
+            className="rounded-md p-1 text-red-700 hover:bg-red-100"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {loadError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 shadow-lg"
+        >
+          {loadError}
+        </p>
+      )}
+
       <div className="rounded-xl border border-gray-200 bg-white p-3 shadow-lg">
         <button
           type="button"
@@ -78,7 +109,7 @@ export default function AdminAlertPanel() {
 
         <p className="mt-2 text-xs text-gray-500">
           {soundEnabled
-            ? "You will hear a chime when a new order arrives. Click again to turn it off."
+            ? "You will hear a chime when a new order arrives. Keep this tab open. Click again to turn it off."
             : "Browsers need one click before they allow sound. Click the button to turn alerts on."}
         </p>
 
@@ -91,19 +122,6 @@ export default function AdminAlertPanel() {
             Test sound
           </button>
         )}
-
-        <div className="mt-3 border-t border-dashed border-gray-300 pt-3">
-          <p className="text-xs font-semibold text-gray-600">
-            Demo (testing only)
-          </p>
-          <button
-            type="button"
-            onClick={simulateNewOrder}
-            className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100"
-          >
-            Simulate new order
-          </button>
-        </div>
       </div>
     </div>
   );

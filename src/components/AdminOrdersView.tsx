@@ -153,6 +153,13 @@ function AdminOrderCard({ order }: { order: Order }) {
           <p className="text-sm text-gray-500">
             Placed {formatPlacedAt(order.placedAt)}
           </p>
+                    {order.customerName && (
+            <p className="mt-1 text-sm font-medium text-gray-900">
+              {order.customerName}
+              {order.customerPhone ? `, ${order.customerPhone}` : ""}
+              {order.employeeId ? ` (ID ${order.employeeId})` : ""}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <OrderStatusBadge status={order.orderStatus} />
